@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Prototipo WA</title>
+
   <style>
     * {
       margin: 0;
@@ -16,236 +17,382 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #020817;
+      background: #01030a;
     }
 
     body {
       cursor: default;
     }
 
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: default;
+    #universe {
+      position: fixed;
+      inset: 0;
+      background: #01030a;
+      overflow: hidden;
     }
 
-    canvas.ready {
+    #milky-way {
+      position: absolute;
+      inset: 0;
+      background-image: url("via-lactea.jpg");
+      background-position: center;
+      background-size: cover;
+      opacity: 0;
+      transition: opacity 5s ease-in-out;
+      filter: brightness(0.88) contrast(1.08);
+    }
+
+    #milky-way.visible {
+      opacity: 1;
+    }
+
+    #shade {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        ellipse at center,
+        transparent 25%,
+        rgba(0, 2, 12, 0.16) 100%
+      );
+      pointer-events: none;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
       cursor: pointer;
     }
   </style>
 </head>
+
 <body>
+  <main id="universe">
+    <div id="milky-way"></div>
+    <div id="shade"></div>
+  </main>
 
-<script type="module">
-  import * as THREE from
-    "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+  <script type="module">
+    import * as THREE from
+      "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#020817");
+    const scene = new THREE.Scene();
 
-  const camera = new THREE.PerspectiveCamera(
-    45,
-    window.innerWidth / window.innerHeight,
-    0.1,
-    100
-  );
-  camera.position.z = 5;
-
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    powerPreference: "high-performance"
-  });
-
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  document.body.appendChild(renderer.domElement);
-
-  // Iluminación
-  scene.add(new THREE.AmbientLight("#ffffff", 0.35));
-
-  const greenLight = new THREE.PointLight("#00ff75", 2.5, 8);
-  greenLight.position.set(2, 2, 3);
-  scene.add(greenLight);
-
-  const softLight = new THREE.PointLight("#123c65", 3, 12);
-  softLight.position.set(-3, -2, 2);
-  scene.add(softLight);
-
-  // Dodecaedro
-  const geometry = new THREE.DodecahedronGeometry(0.68, 0);
-
-  const material = new THREE.MeshPhysicalMaterial({
-    color: "#087b42",
-    emissive: "#003d20",
-    emissiveIntensity: 0.35,
-    metalness: 0.35,
-    roughness: 0.25,
-    transparent: true,
-    opacity: 0.94,
-    clearcoat: 1,
-    clearcoatRoughness: 0.2
-  });
-
-  const dodecahedron = new THREE.Mesh(geometry, material);
-  scene.add(dodecahedron);
-
-  // Aristas luminosas
-  const edgesGeometry = new THREE.EdgesGeometry(geometry);
-  const edgesMaterial = new THREE.LineBasicMaterial({
-    color: "#48e99a",
-    transparent: true,
-    opacity: 0.65
-  });
-
-  const edges = new THREE.LineSegments(
-    edgesGeometry,
-    edgesMaterial
-  );
-  dodecahedron.add(edges);
-
-  // Halo suave
-  const glowCanvas = document.createElement("canvas");
-  glowCanvas.width = 128;
-  glowCanvas.height = 128;
-
-  const ctx = glowCanvas.getContext("2d");
-  const gradient = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
-  gradient.addColorStop(0, "rgba(0,255,120,0.30)");
-  gradient.addColorStop(0.35, "rgba(0,180,90,0.10)");
-  gradient.addColorStop(1, "rgba(0,100,60,0)");
-
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 128, 128);
-
-  const glowTexture = new THREE.CanvasTexture(glowCanvas);
-  const glow = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: glowTexture,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false
-    })
-  );
-  glow.scale.set(2.3, 2.3, 1);
-  dodecahedron.add(glow);
-
-  // Cielo de estrellas
-  const starCount = 4500;
-  const starPositions = new Float32Array(starCount * 3);
-  const starSizes = new Float32Array(starCount);
-
-  for (let i = 0; i < starCount; i++) {
-    const i3 = i * 3;
-
-    starPositions[i3] = (Math.random() - 0.5) * 22;
-    starPositions[i3 + 1] = (Math.random() - 0.5) * 14;
-    starPositions[i3 + 2] = -Math.random() * 9 - 1;
-
-    starSizes[i] = Math.random() * 1.5 + 0.5;
-  }
-
-  const starGeometry = new THREE.BufferGeometry();
-  starGeometry.setAttribute(
-    "position",
-    new THREE.BufferAttribute(starPositions, 3)
-  );
-  starGeometry.setAttribute(
-    "size",
-    new THREE.BufferAttribute(starSizes, 1)
-  );
-
-  const starMaterial = new THREE.PointsMaterial({
-    color: "#d9f5ff",
-    size: 0.035,
-    transparent: true,
-    opacity: 0,
-    sizeAttenuation: true,
-    depthWrite: false
-  });
-
-  const stars = new THREE.Points(starGeometry, starMaterial);
-  scene.add(stars);
-
-  // Interacción
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
-
-  let activated = false;
-  let activationProgress = 0;
-
-  renderer.domElement.classList.add("ready");
-
-  renderer.domElement.addEventListener("pointerdown", (event) => {
-    if (activated) return;
-
-    pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
-    pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
-
-    raycaster.setFromCamera(pointer, camera);
-
-    const hits = raycaster.intersectObject(dodecahedron);
-
-    if (hits.length > 0) {
-      activated = true;
-      renderer.domElement.classList.remove("ready");
-    }
-  });
-
-  // Animación
-  const clock = new THREE.Clock();
-
-  function animate() {
-    requestAnimationFrame(animate);
-
-    const time = clock.getElapsedTime();
-    const delta = clock.getDelta();
-
-    // Movimiento flotante
-    dodecahedron.position.y = Math.sin(time * 0.7) * 0.09;
-    dodecahedron.rotation.y = time * 0.22;
-    dodecahedron.rotation.x = Math.sin(time * 0.35) * 0.12;
-
-    if (activated) {
-      activationProgress = Math.min(
-        activationProgress + 0.0025,
-        1
-      );
-    }
-
-    // Intensidad creciente
-    const intensity = 0.35 + activationProgress * 3.8;
-
-    material.emissiveIntensity = intensity;
-    edgesMaterial.opacity = 0.65 + activationProgress * 0.35;
-    glow.material.opacity = 0.55 + activationProgress * 0.45;
-    glow.scale.setScalar(2.3 + activationProgress * 1.5);
-
-    greenLight.intensity = 2.5 + activationProgress * 9;
-
-    // Las estrellas aparecen progresivamente
-    starMaterial.opacity = activationProgress * 0.95;
-
-    // Leve expansión de la luz
-    dodecahedron.scale.setScalar(
-      1 + activationProgress * 0.06
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      100
     );
 
-    renderer.render(scene, camera);
-  }
+    camera.position.z = 5.5;
 
-  animate();
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true
+    });
 
-  // Adaptación a distintas pantallas
-  window.addEventListener("resize", () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, 2)
+    );
 
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  });
-</script>
+    renderer.setSize(
+      window.innerWidth,
+      window.innerHeight
+    );
 
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    document.getElementById("universe")
+      .appendChild(renderer.domElement);
+
+    // Iluminación ambiental
+    const ambient = new THREE.AmbientLight(0x9affd2, 1.1);
+    scene.add(ambient);
+
+    const greenLight = new THREE.PointLight(
+      0x35ffad,
+      2.5,
+      8
+    );
+
+    greenLight.position.set(0, 0, 2);
+    scene.add(greenLight);
+
+    const whiteLight = new THREE.PointLight(
+      0xcaffed,
+      1.4,
+      7
+    );
+
+    whiteLight.position.set(-2, 2, 3);
+    scene.add(whiteLight);
+
+    // Estructura geométrica hueca de cinco lados
+    const shape = new THREE.Shape();
+
+    const outerRadius = 1;
+    const innerRadius = 0.66;
+    const sides = 5;
+
+    function drawPolygon(path, radius, reverse = false) {
+      for (let i = 0; i < sides; i++) {
+        const index = reverse ? sides - 1 - i : i;
+        const angle = (index / sides) * Math.PI * 2
+          - Math.PI / 2;
+
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+
+        if (i === 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+
+      path.closePath();
+    }
+
+    drawPolygon(shape, outerRadius);
+
+    const hole = new THREE.Path();
+    drawPolygon(hole, innerRadius, true);
+    shape.holes.push(hole);
+
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.28,
+      bevelEnabled: true,
+      bevelSegments: 4,
+      steps: 1,
+      bevelSize: 0.075,
+      bevelThickness: 0.075,
+      curveSegments: 12
+    });
+
+    geometry.center();
+
+    const glassMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0x8affc8,
+      metalness: 0.18,
+      roughness: 0.12,
+      transmission: 0.72,
+      thickness: 0.8,
+      transparent: true,
+      opacity: 0.82,
+      emissive: 0x087c50,
+      emissiveIntensity: 0.35,
+      side: THREE.DoubleSide
+    });
+
+    const object = new THREE.Mesh(
+      geometry,
+      glassMaterial
+    );
+
+    const figure = new THREE.Group();
+    figure.add(object);
+
+    // Contornos luminosos
+    const edges = new THREE.EdgesGeometry(geometry, 18);
+
+    const edgeMaterial = new THREE.LineBasicMaterial({
+      color: 0x9dffdc,
+      transparent: true,
+      opacity: 0.85
+    });
+
+    const outline = new THREE.LineSegments(
+      edges,
+      edgeMaterial
+    );
+
+    figure.add(outline);
+
+    // Halo verde
+    const glowMaterial = new THREE.MeshBasicMaterial({
+      color: 0x24e99b,
+      transparent: true,
+      opacity: 0.08,
+      side: THREE.DoubleSide
+    });
+
+    const glow = new THREE.Mesh(
+      geometry,
+      glowMaterial
+    );
+
+    glow.scale.setScalar(1.035);
+    figure.add(glow);
+
+    // Tamaño reducido
+    figure.scale.setScalar(0.38);
+
+    scene.add(figure);
+
+    // Movimiento según el cursor
+    let mouseX = 0;
+    let mouseY = 0;
+
+    let targetX = 0;
+    let targetY = 0;
+
+    window.addEventListener("pointermove", (event) => {
+      mouseX = (event.clientX / window.innerWidth) * 2 - 1;
+      mouseY = (event.clientY / window.innerHeight) * 2 - 1;
+
+      targetY = mouseX * 0.65;
+      targetX = mouseY * 0.45;
+    });
+
+    // Activación
+    let activated = false;
+    let activationProgress = 0;
+
+    const galaxy = document.getElementById("milky-way");
+
+    function activate() {
+      if (activated) return;
+
+      activated = true;
+      galaxy.classList.add("visible");
+      startSound();
+    }
+
+    renderer.domElement.addEventListener("click", activate);
+
+    // Sonido ambiental suave
+    let audioContext;
+
+    function startSound() {
+      try {
+        audioContext = new (
+          window.AudioContext ||
+          window.webkitAudioContext
+        )();
+
+        const master = audioContext.createGain();
+        master.gain.setValueAtTime(
+          0.0001,
+          audioContext.currentTime
+        );
+
+        master.gain.linearRampToValueAtTime(
+          0.025,
+          audioContext.currentTime + 5
+        );
+
+        master.connect(audioContext.destination);
+
+        [55, 82.41, 110].forEach((frequency) => {
+          const oscillator = audioContext.createOscillator();
+          const volume = audioContext.createGain();
+
+          oscillator.type = "sine";
+          oscillator.frequency.value = frequency;
+
+          volume.gain.value = 0.22;
+
+          oscillator.connect(volume);
+          volume.connect(master);
+
+          oscillator.start();
+        });
+
+        // Destello sonoro delicado
+        const chime = audioContext.createOscillator();
+        const chimeVolume = audioContext.createGain();
+
+        chime.type = "sine";
+        chime.frequency.value = 659.25;
+
+        chimeVolume.gain.setValueAtTime(
+          0.0001,
+          audioContext.currentTime
+        );
+
+        chimeVolume.gain.linearRampToValueAtTime(
+          0.035,
+          audioContext.currentTime + 1.2
+        );
+
+        chimeVolume.gain.exponentialRampToValueAtTime(
+          0.0001,
+          audioContext.currentTime + 5
+        );
+
+        chime.connect(chimeVolume);
+        chimeVolume.connect(audioContext.destination);
+
+        chime.start();
+        chime.stop(audioContext.currentTime + 5);
+
+      } catch (error) {
+        console.log("Audio no disponible:", error);
+      }
+    }
+
+    // Animación
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (activated) {
+        activationProgress = Math.min(
+          activationProgress + 0.003,
+          1
+        );
+      }
+
+      figure.rotation.x +=
+        (targetX - figure.rotation.x) * 0.035;
+
+      figure.rotation.y +=
+        (targetY - figure.rotation.y) * 0.035;
+
+      figure.rotation.z += 0.0015;
+
+      const intensity = 0.35 +
+        activationProgress * 2.2;
+
+      glassMaterial.emissiveIntensity = intensity;
+      edgeMaterial.opacity = 0.85 +
+        activationProgress * 0.15;
+
+      glowMaterial.opacity = 0.08 +
+        activationProgress * 0.28;
+
+      greenLight.intensity = 2.5 +
+        activationProgress * 4;
+
+      const scale = 0.38 +
+        activationProgress * 0.025;
+
+      figure.scale.setScalar(scale);
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Adaptación a diferentes pantallas
+    window.addEventListener("resize", () => {
+      camera.aspect =
+        window.innerWidth / window.innerHeight;
+
+      camera.updateProjectionMatrix();
+
+      renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+      );
+
+      renderer.setPixelRatio(
+        Math.min(window.devicePixelRatio, 2)
+      );
+    });
+  </script>
 </body>
 </html>
